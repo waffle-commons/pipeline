@@ -30,6 +30,7 @@ final class MiddlewareStack implements MiddlewareStackInterface
         }
     }
 
+    #[\Override]
     public function add(MiddlewareInterface $middleware): static
     {
         $this->ensureUnlocked();
@@ -38,6 +39,7 @@ final class MiddlewareStack implements MiddlewareStackInterface
         return $this;
     }
 
+    #[\Override]
     public function prepend(MiddlewareInterface $middleware): static
     {
         $this->ensureUnlocked();
@@ -46,11 +48,13 @@ final class MiddlewareStack implements MiddlewareStackInterface
         return $this;
     }
 
+    #[\Override]
     public function getMiddlewares(): array
     {
         return $this->middlewares;
     }
 
+    #[\Override]
     public function createHandler(RequestHandlerInterface $fallbackHandler): RequestHandlerInterface
     {
         $this->locked = true;
