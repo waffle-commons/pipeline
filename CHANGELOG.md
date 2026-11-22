@@ -17,6 +17,7 @@ Released in lockstep with the Waffle Commons umbrella tag.
 - S-A02-03 (LOW, pipeline).
 
 ### Changed
+- `RequestHandler` walks one shared middleware queue by position (a new optional `offset` argument, last) instead of copying the rest of the queue at every layer (M-kernel-24).
 - `TrustedHostMiddleware` rejects a missing or untrusted Host with `Exception\UntrustedHostException` (an `InvalidArgumentException`, code 400) whose message no longer repeats the Host; the rejected value is on its `host` property (M-kernel-26).
 - `CoreRoutingMiddleware` sets the controller class and method attributes through `Constant::ATTR_CLASSNAME` and `Constant::ATTR_METHOD`, the names the security middleware reads (M-kernel-18). The names are unchanged.
 - `MiddlewareStack` marks the four methods it implements from `MiddlewareStackInterface` with `#[\Override]` (M-kernel-01).
