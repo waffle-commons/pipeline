@@ -6,6 +6,7 @@ namespace WaffleTests\Commons\Pipeline\Middleware;
 
 use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -105,6 +106,45 @@ final class ProbeMiddlewareTest extends AbstractTestCase
         );
 
         static::assertSame('{"status":"ok"}', (string) $response->getBody());
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function forwardingHeaders(): iterable
+    {
+        yield 'Forwarded' => ['Forwarded', 'for=198.51.100.7;proto=https'];
+        yield 'X-Forwarded-For' => ['X-Forwarded-For', '198.51.100.7'];
+        yield 'X-Real-IP' => ['X-Real-IP', '198.51.100.7'];
+        yield 'X-Forwarded-Host' => ['X-Forwarded-Host', 'app.example'];
+        yield 'X-Forwarded-Proto' => ['X-Forwarded-Proto', 'https'];
+    }
+
+    #[DataProvider('forwardingHeaders')]
+    public function testRefusesTheIpAllowListToARequestAProxyForwarded(string $header, string $value): void
+    {
+        $response = $this->middleware($this->notReadyProbe(), allowedIps: ['127.0.0.1'])->process(
+            $this->request('/readyz', '127.0.0.1')->withHeader($header, $value),
+            $this->unreachable(),
+        );
+
+        static::assertSame(503, $response->getStatusCode());
+        static::assertSame('{"status":"unavailable"}', (string) $response->getBody());
+    }
+
+    public function testTheBearerTokenStillGetsTheReportThroughAProxy(): void
+    {
+        $token = bin2hex(random_bytes(16));
+
+        $response = $this->middleware($this->readyProbe(), token: $token, allowedIps: ['127.0.0.1'])->process(
+            $this
+                ->request('/readyz', '127.0.0.1')
+                ->withHeader('X-Forwarded-For', '198.51.100.7')
+                ->withHeader('Authorization', 'Bearer ' . $token),
+            $this->unreachable(),
+        );
+
+        $report = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        static::assertIsArray($report);
+        static::assertArrayHasKey('checks', $report);
     }
 
     public function testARequestWithoutAnAddressGetsTheMinimalBody(): void
