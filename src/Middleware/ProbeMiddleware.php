@@ -10,6 +10,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Waffle\Commons\Pipeline\Exception\InvalidProbeTokenException;
 use Waffle\Commons\Pipeline\Health\ReadinessProbe;
 use Waffle\Commons\Pipeline\Health\ReadinessReport;
 
@@ -38,6 +39,9 @@ final readonly class ProbeMiddleware implements MiddlewareInterface
 
     public const string READINESS_PATH = '/readyz';
 
+    /** The shortest bearer token accepted, in bytes: the floor every other secret in the framework enforces. */
+    public const int MIN_TOKEN_BYTES = 32;
+
     /** Headers a proxy adds to a request it forwards: their presence means the peer is not the client. */
     private const array FORWARDING_HEADERS = [
         'Forwarded',
@@ -48,7 +52,11 @@ final readonly class ProbeMiddleware implements MiddlewareInterface
     ];
 
     /**
+     * @param ?string $bearerToken The token that gets the per-probe report; `null` (the default) disables
+     *        token access, leaving only the IP allow-list.
      * @param list<string> $allowedIps Exact `REMOTE_ADDR` values that get the per-probe report.
+     *
+     * @throws InvalidProbeTokenException A token shorter than `MIN_TOKEN_BYTES`, the empty token included.
      */
     public function __construct(
         private ReadinessProbe $readiness,
@@ -57,7 +65,11 @@ final readonly class ProbeMiddleware implements MiddlewareInterface
         #[\SensitiveParameter]
         private ?string $bearerToken = null,
         private array $allowedIps = [],
-    ) {}
+    ) {
+        if ($bearerToken !== null && strlen($bearerToken) < self::MIN_TOKEN_BYTES) {
+            throw InvalidProbeTokenException::tooShort(self::MIN_TOKEN_BYTES);
+        }
+    }
 
     /** @throws \InvalidArgumentException From the PSR-17 factories on an invalid status code or stream. */
     #[\Override]

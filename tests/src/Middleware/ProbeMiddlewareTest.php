@@ -11,12 +11,14 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Waffle\Commons\Contracts\Health\HealthResult;
+use Waffle\Commons\Pipeline\Exception\InvalidProbeTokenException;
 use Waffle\Commons\Pipeline\Health\ReadinessProbe;
 use Waffle\Commons\Pipeline\Middleware\ProbeMiddleware;
 use WaffleTests\Commons\Pipeline\AbstractTestCase;
 use WaffleTests\Commons\Pipeline\Fixture\StubHealthCheck;
 
 #[CoversClass(ProbeMiddleware::class)]
+#[CoversClass(InvalidProbeTokenException::class)]
 final class ProbeMiddlewareTest extends AbstractTestCase
 {
     private Psr17Factory $factory;
@@ -153,6 +155,46 @@ final class ProbeMiddlewareTest extends AbstractTestCase
 
         $response = $this->middleware($this->readyProbe(), allowedIps: ['127.0.0.1'])->process(
             $request,
+            $this->unreachable(),
+        );
+
+        static::assertSame('{"status":"ok"}', (string) $response->getBody());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function shortTokens(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'one byte' => ['x'];
+        yield 'guessable' => ['s3cret'];
+        yield 'one byte below the floor' => [str_repeat('a', 31)];
+    }
+
+    #[DataProvider('shortTokens')]
+    public function testATokenBelowTheFloorAbortsConstruction(#[\SensitiveParameter] string $token): void
+    {
+        $this->expectException(InvalidProbeTokenException::class);
+        $this->expectExceptionMessage('32 bytes');
+
+        $this->middleware($this->readyProbe(), token: $token);
+    }
+
+    public function testATokenAtTheFloorGetsThePerProbeReport(): void
+    {
+        $token = str_repeat('k', 32);
+
+        $response = $this->middleware($this->readyProbe(), token: $token)->process(
+            $this->request('/readyz', '203.0.113.9')->withHeader('Authorization', 'Bearer ' . $token),
+            $this->unreachable(),
+        );
+
+        static::assertStringContainsString('"checks"', (string) $response->getBody());
+    }
+
+    public function testNoTokenStaysTheDefaultAndGivesOnlyTheMinimalBody(): void
+    {
+        $response = $this->middleware($this->readyProbe())->process(
+            $this->request('/readyz', '203.0.113.9')->withHeader('Authorization', 'Bearer '),
             $this->unreachable(),
         );
 

@@ -16,8 +16,10 @@ Released in lockstep with the Waffle Commons umbrella tag.
 - S-A10-07 (MEDIUM, pipeline).
 - S-A02-03 (LOW, pipeline).
 - S-A03-04 (LOW, pipeline).
+- S-A04-04 (LOW, pipeline).
 
 ### Changed
+- `ProbeMiddleware` refuses a bearer token shorter than 32 bytes (`ProbeMiddleware::MIN_TOKEN_BYTES`), the empty token included, with `Exception\InvalidProbeTokenException` at construction: a short probe token now fails at boot. No token (`null`, the default) is still accepted (S-A04-04).
 - `SecureHeadersMiddleware` is a floor: `nosniff` always, `X-Frame-Options` only `DENY` or `SAMEORIGIN` (else `DENY`), and an empty `Content-Security-Policy` gets the default while a non-empty one is kept (S-A02-04, M-kernel-25).
 - `RequestHandler` walks one shared middleware queue by position (a new optional `offset` argument, last) instead of copying the rest of the queue at every layer (M-kernel-24).
 - `TrustedHostMiddleware` rejects a missing or untrusted Host with `Exception\UntrustedHostException` (an `InvalidArgumentException`, code 400) whose message no longer repeats the Host; the rejected value is on its `host` property (M-kernel-26).
