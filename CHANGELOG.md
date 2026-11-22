@@ -15,6 +15,7 @@ Released in lockstep with the Waffle Commons umbrella tag.
 - S-A01-08 (LOW, pipeline).
 - S-A10-07 (MEDIUM, pipeline).
 - S-A02-03 (LOW, pipeline).
+- S-A03-04 (LOW, pipeline).
 
 ### Changed
 - `SecureHeadersMiddleware` is a floor: `nosniff` always, `X-Frame-Options` only `DENY` or `SAMEORIGIN` (else `DENY`), and an empty `Content-Security-Policy` gets the default while a non-empty one is kept (S-A02-04, M-kernel-25).
