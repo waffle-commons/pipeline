@@ -13,6 +13,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Waffle\Commons\Pipeline\Exception\InvalidProbeTokenException;
 use Waffle\Commons\Pipeline\Health\ReadinessProbe;
 use Waffle\Commons\Pipeline\Health\ReadinessReport;
+use Waffle\Commons\Utils\Security\KeyMaterial;
 
 /**
  * Serves the orchestrator probes ([OPS-01], RFC-023 §3.2): `/healthz` (liveness) and `/readyz`
@@ -39,7 +40,7 @@ final readonly class ProbeMiddleware implements MiddlewareInterface
 
     public const string READINESS_PATH = '/readyz';
 
-    /** The shortest bearer token accepted, in bytes: the floor every other secret in the framework enforces. */
+    /** The fewest bytes of key material a bearer token must carry, under the rule every other secret follows. */
     public const int MIN_TOKEN_BYTES = 32;
 
     /** Headers a proxy adds to a request it forwards: their presence means the peer is not the client. */
@@ -53,10 +54,11 @@ final readonly class ProbeMiddleware implements MiddlewareInterface
 
     /**
      * @param ?string $bearerToken The token that gets the per-probe report; `null` (the default) disables
-     *        token access, leaving only the IP allow-list.
+     *        token access, leaving only the IP allow-list. It must pass {@see KeyMaterial::isStrong()} with
+     *        `MIN_TOKEN_BYTES`: `openssl rand -hex 32` does, 32 hex characters (16 bytes) do not.
      * @param list<string> $allowedIps Exact `REMOTE_ADDR` values that get the per-probe report.
      *
-     * @throws InvalidProbeTokenException A token shorter than `MIN_TOKEN_BYTES`, the empty token included.
+     * @throws InvalidProbeTokenException A token the key-material rule refuses, the empty token included.
      */
     public function __construct(
         private ReadinessProbe $readiness,
@@ -66,8 +68,8 @@ final readonly class ProbeMiddleware implements MiddlewareInterface
         private ?string $bearerToken = null,
         private array $allowedIps = [],
     ) {
-        if ($bearerToken !== null && strlen($bearerToken) < self::MIN_TOKEN_BYTES) {
-            throw InvalidProbeTokenException::tooShort(self::MIN_TOKEN_BYTES);
+        if ($bearerToken !== null && !KeyMaterial::isStrong($bearerToken, self::MIN_TOKEN_BYTES)) {
+            throw InvalidProbeTokenException::weak(self::MIN_TOKEN_BYTES);
         }
     }
 

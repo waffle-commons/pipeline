@@ -86,7 +86,7 @@ final class ProbeMiddlewareTest extends AbstractTestCase
 
     public function testTheBearerTokenGetsThePerProbeReport(): void
     {
-        $token = bin2hex(random_bytes(16));
+        $token = bin2hex(random_bytes(32));
 
         $response = $this->middleware($this->readyProbe(), token: $token)->process(
             $this->request('/readyz', '203.0.113.9')->withHeader('Authorization', 'Bearer ' . $token),
@@ -100,7 +100,7 @@ final class ProbeMiddlewareTest extends AbstractTestCase
 
     public function testAWrongTokenGetsTheMinimalBody(): void
     {
-        $token = bin2hex(random_bytes(16));
+        $token = bin2hex(random_bytes(32));
 
         $response = $this->middleware($this->readyProbe(), token: $token)->process(
             $this->request('/readyz', '203.0.113.9')->withHeader('Authorization', 'Bearer guess'),
@@ -134,7 +134,7 @@ final class ProbeMiddlewareTest extends AbstractTestCase
 
     public function testTheBearerTokenStillGetsTheReportThroughAProxy(): void
     {
-        $token = bin2hex(random_bytes(16));
+        $token = bin2hex(random_bytes(32));
 
         $response = $this->middleware($this->readyProbe(), token: $token, allowedIps: ['127.0.0.1'])->process(
             $this
@@ -162,26 +162,43 @@ final class ProbeMiddlewareTest extends AbstractTestCase
     }
 
     /** @return iterable<string, array{string}> */
-    public static function shortTokens(): iterable
+    public static function weakTokens(): iterable
     {
         yield 'empty' => [''];
         yield 'one byte' => ['x'];
         yield 'guessable' => ['s3cret'];
-        yield 'one byte below the floor' => [str_repeat('a', 31)];
+        yield 'one byte below the floor' => [bin2hex(random_bytes(31))];
+        yield 'one distinct byte' => [str_repeat('k', 32)];
+        yield '16 bytes written in hex' => [bin2hex(random_bytes(16))];
+        yield 'a repeated 8-byte sequence' => ['abcdefghABCDEFGHIJKLMNO!abcdefgh'];
+        yield 'the placeholder' => ['changeme-' . bin2hex(random_bytes(32))];
     }
 
-    #[DataProvider('shortTokens')]
-    public function testATokenBelowTheFloorAbortsConstruction(#[\SensitiveParameter] string $token): void
+    #[DataProvider('weakTokens')]
+    public function testATokenTheKeyMaterialRuleRefusesAbortsConstruction(#[\SensitiveParameter] string $token): void
     {
         $this->expectException(InvalidProbeTokenException::class);
-        $this->expectExceptionMessage('32 bytes');
+        $this->expectExceptionMessage('weaker than 32 bytes of key material');
 
         $this->middleware($this->readyProbe(), token: $token);
     }
 
+    public function testTheRefusalNeverRepeatsTheToken(): void
+    {
+        $material = bin2hex(random_bytes(32));
+
+        try {
+            $this->middleware($this->readyProbe(), token: 'changeme-' . $material);
+            static::fail('A placeholder token must abort construction.');
+        } catch (InvalidProbeTokenException $refusal) {
+            static::assertStringNotContainsString($material, $refusal->getMessage());
+        }
+    }
+
     public function testATokenAtTheFloorGetsThePerProbeReport(): void
     {
-        $token = str_repeat('k', 32);
+        // `openssl rand -hex 32`: exactly 32 bytes of key material.
+        $token = bin2hex(random_bytes(32));
 
         $response = $this->middleware($this->readyProbe(), token: $token)->process(
             $this->request('/readyz', '203.0.113.9')->withHeader('Authorization', 'Bearer ' . $token),

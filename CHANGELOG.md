@@ -19,7 +19,8 @@ Released in lockstep with the Waffle Commons umbrella tag.
 - S-A04-04 (LOW, pipeline).
 
 ### Changed
-- `ProbeMiddleware` refuses a bearer token shorter than 32 bytes (`ProbeMiddleware::MIN_TOKEN_BYTES`), the empty token included, with `Exception\InvalidProbeTokenException` at construction: a short probe token now fails at boot. No token (`null`, the default) is still accepted (S-A04-04).
+- `ProbeMiddleware` refuses a bearer token that the framework's key-material rule refuses (`KeyMaterial::isStrong()` from `waffle-commons/utils`, with `ProbeMiddleware::MIN_TOKEN_BYTES`, 32): fewer than 32 bytes of key material once hex or base64 is decoded, fewer than 10 distinct bytes, a repeated 8-byte sequence or a `changeme` placeholder, the empty token included. `Exception\InvalidProbeTokenException` stops the construction with a message that states the rule, never the token, so a weak probe token fails at boot: `openssl rand -hex 32` passes, 32 hex characters (16 bytes) do not. No token (`null`, the default) is still accepted (S-A04-04).
+- Requires `waffle-commons/utils`, for that rule: the one dependency besides contracts the perimeter permits.
 - `SecureHeadersMiddleware` is a floor: `nosniff` always, `X-Frame-Options` only `DENY` or `SAMEORIGIN` (else `DENY`), and an empty `Content-Security-Policy` gets the default while a non-empty one is kept (S-A02-04, M-kernel-25).
 - `RequestHandler` walks one shared middleware queue by position (a new optional `offset` argument, last) instead of copying the rest of the queue at every layer (M-kernel-24).
 - `TrustedHostMiddleware` rejects a missing or untrusted Host with `Exception\UntrustedHostException` (an `InvalidArgumentException`, code 400) whose message no longer repeats the Host; the rejected value is on its `host` property (M-kernel-26).
