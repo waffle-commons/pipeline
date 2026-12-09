@@ -13,7 +13,7 @@ use Waffle\Commons\Contracts\Pipeline\MiddlewareStackInterface;
 final class MiddlewareStack implements MiddlewareStackInterface
 {
     /**
-     * @var array<MiddlewareInterface>
+     * @var list<MiddlewareInterface>
      */
     #[WorkerSafe(reason: 'boot-time pipeline assembly; frozen by the locked latch before request-time')]
     public private(set) array $middlewares = [];
@@ -30,6 +30,7 @@ final class MiddlewareStack implements MiddlewareStackInterface
         }
     }
 
+    #[\Override]
     public function add(MiddlewareInterface $middleware): static
     {
         $this->ensureUnlocked();
@@ -38,6 +39,7 @@ final class MiddlewareStack implements MiddlewareStackInterface
         return $this;
     }
 
+    #[\Override]
     public function prepend(MiddlewareInterface $middleware): static
     {
         $this->ensureUnlocked();
@@ -46,11 +48,13 @@ final class MiddlewareStack implements MiddlewareStackInterface
         return $this;
     }
 
+    #[\Override]
     public function getMiddlewares(): array
     {
         return $this->middlewares;
     }
 
+    #[\Override]
     public function createHandler(RequestHandlerInterface $fallbackHandler): RequestHandlerInterface
     {
         $this->locked = true;

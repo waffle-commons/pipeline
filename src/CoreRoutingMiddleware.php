@@ -62,15 +62,14 @@ final readonly class CoreRoutingMiddleware implements MiddlewareInterface
         }
 
         // We enrich the request with the controller and params found by the router.
-        // Attribute names (`_classname`, `_method`, ...) remain stable PSR-7 keys —
-        // the only thing that changed is the producer-side shape (MatchedRoute DTO
-        // instead of a nested associative array).
+        // The keys the dispatcher and the security middleware read come from the contracts
+        // (`Constant::ATTR_*`, D-070).
         $request = $request
-            ->withAttribute('_classname', $match->className)
-            ->withAttribute('_method', $match->method)
-            ->withAttribute('_arguments', $match->arguments)
-            ->withAttribute('_path', $match->path)
-            ->withAttribute('_name', $match->name)
+            ->withAttribute(Constant::ATTR_CLASSNAME, $match->className)
+            ->withAttribute(Constant::ATTR_METHOD, $match->method)
+            ->withAttribute(Constant::ATTR_ARGUMENTS, $match->arguments)
+            ->withAttribute(Constant::ATTR_PATH, $match->path)
+            ->withAttribute(Constant::ATTR_NAME, $match->name)
             ->withAttribute(Constant::ATTR_PARAMS, $match->params);
 
         return $handler->handle($request);

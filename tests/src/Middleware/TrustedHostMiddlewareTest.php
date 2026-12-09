@@ -103,7 +103,7 @@ final class TrustedHostMiddlewareTest extends AbstractTestCase
         $handler->expects($this->never())->method('handle');
 
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Untrusted Host "evil.example".');
+        $this->expectExceptionMessage('Untrusted Host.');
 
         $middleware->process($request, $handler);
     }

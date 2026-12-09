@@ -5,6 +5,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Released in lockstep with the Waffle Commons umbrella tag.
 
+## [Unreleased]
+
+### Security
+- S-B1-02 (MEDIUM, queue).
+- S-B1-07 (LOW, queue).
+- S-B1-08 (LOW, queue).
+- S-A02-04 (MEDIUM, pipeline).
+- S-A01-08 (LOW, pipeline).
+- S-A10-07 (MEDIUM, pipeline).
+- S-A02-03 (LOW, pipeline).
+- S-A03-04 (LOW, pipeline).
+- S-A04-04 (LOW, pipeline).
+
+### Changed
+- `CoreRoutingMiddleware` writes the route's arguments, path and name under contracts' `Constant::ATTR_ARGUMENTS`, `ATTR_PATH` and `ATTR_NAME`, the same `_arguments`, `_path` and `_name` keys as before (D-070). `MiddlewareStack::$middlewares` is typed `list<MiddlewareInterface>`, as `getMiddlewares()` promises (D-115).
+- `ProbeMiddleware` refuses a bearer token that the framework's key-material rule refuses (`KeyMaterial::isStrong()` from `waffle-commons/utils`, with `ProbeMiddleware::MIN_TOKEN_BYTES`, 32): fewer than 32 bytes of key material once hex or base64 is decoded, fewer than 10 distinct bytes, a repeated 8-byte sequence or a `changeme` placeholder, the empty token included. `Exception\InvalidProbeTokenException` stops the construction with a message that states the rule, never the token, so a weak probe token fails at boot: `openssl rand -hex 32` passes, 32 hex characters (16 bytes) do not. No token (`null`, the default) is still accepted (S-A04-04).
+- Requires `waffle-commons/utils`, for that rule: the one dependency besides contracts the perimeter permits.
+- `SecureHeadersMiddleware` is a floor: `nosniff` always, `X-Frame-Options` only `DENY` or `SAMEORIGIN` (else `DENY`), and an empty `Content-Security-Policy` gets the default while a non-empty one is kept (S-A02-04, M-kernel-25).
+- `RequestHandler` walks one shared middleware queue by position (a new optional `offset` argument, last) instead of copying the rest of the queue at every layer (M-kernel-24).
+- `TrustedHostMiddleware` rejects a missing or untrusted Host with `Exception\UntrustedHostException` (an `InvalidArgumentException`, code 400) whose message no longer repeats the Host; the rejected value is on its `host` property (M-kernel-26).
+- `CoreRoutingMiddleware` sets the controller class and method attributes through `Constant::ATTR_CLASSNAME` and `Constant::ATTR_METHOD`, the names the security middleware reads (M-kernel-18). The names are unchanged.
+- `MiddlewareStack` marks the four methods it implements from `MiddlewareStackInterface` with `#[\Override]` (M-kernel-01).
+- CI: TruffleHog v3.100.1 (pinned with its `version:` input), igor-php 0.11.0 (pinned for every step of the igor job), Composer 2.11.2 and the Codecov CLI v11.3.2, each a fixed release.
+- Development dependencies: PHPUnit 12.5.45, psalm 6.21.4, igor-php `^0.11.0` and mago `^1.61`. `phpunit.xml` drops `cacheResult`, the PHPUnit 12.5 default.
+- `igor.json`: `Psr\` is back among the safe namespaces, which igor's own defaults include.
+
 ## [0.1.0-beta7] — 2026-11
 
 **Theme: orchestrator probes and graceful shutdown (OPS-01/02).**

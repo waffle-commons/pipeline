@@ -10,6 +10,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use Waffle\Commons\Contracts\Constant\Constant;
 use Waffle\Commons\Contracts\Routing\Exception\MethodNotAllowedException;
 use Waffle\Commons\Contracts\Routing\Exception\MethodNotAllowedExceptionInterface;
 use Waffle\Commons\Contracts\Routing\Exception\RouteNotFoundException;
@@ -27,10 +28,10 @@ final class CoreRoutingMiddlewareTest extends AbstractTestCase
         $routeMatch = new MatchedRoute(
             className: 'TestController',
             method: 'success',
-            arguments: ['id' => 123],
+            arguments: ['id' => '123'],
             path: '/path_to_route',
             name: 'home',
-            params: ['int' => 123],
+            params: ['int' => '123'],
         );
 
         // 2. Create Request Mock FIRST (We must use this exact instance everywhere)
@@ -52,17 +53,33 @@ final class CoreRoutingMiddlewareTest extends AbstractTestCase
         $request
             ->expects($this->once())
             ->method('withAttribute')
-            ->with('_classname', $routeMatch->className)
+            ->with(Constant::ATTR_CLASSNAME, $routeMatch->className)
             ->willReturn($req1);
-        $req1->expects($this->once())->method('withAttribute')->with('_method', $routeMatch->method)->willReturn($req2);
+        $req1
+            ->expects($this->once())
+            ->method('withAttribute')
+            ->with(Constant::ATTR_METHOD, $routeMatch->method)
+            ->willReturn($req2);
         $req2
             ->expects($this->once())
             ->method('withAttribute')
-            ->with('_arguments', $routeMatch->arguments)
+            ->with(Constant::ATTR_ARGUMENTS, $routeMatch->arguments)
             ->willReturn($req3);
-        $req3->expects($this->once())->method('withAttribute')->with('_path', $routeMatch->path)->willReturn($req4);
-        $req4->expects($this->once())->method('withAttribute')->with('_name', $routeMatch->name)->willReturn($req5);
-        $req5->expects($this->once())->method('withAttribute')->with('_params', $routeMatch->params)->willReturn($req6);
+        $req3
+            ->expects($this->once())
+            ->method('withAttribute')
+            ->with(Constant::ATTR_PATH, $routeMatch->path)
+            ->willReturn($req4);
+        $req4
+            ->expects($this->once())
+            ->method('withAttribute')
+            ->with(Constant::ATTR_NAME, $routeMatch->name)
+            ->willReturn($req5);
+        $req5
+            ->expects($this->once())
+            ->method('withAttribute')
+            ->with(Constant::ATTR_PARAMS, $routeMatch->params)
+            ->willReturn($req6);
 
         // 5. Configure Handler to receive the final enriched request
         $handler = $this->createMock(RequestHandlerInterface::class);
@@ -110,7 +127,7 @@ final class CoreRoutingMiddlewareTest extends AbstractTestCase
         $req4->method('withAttribute')->willReturn($req5);
 
         // 3. Assertion: Ensure 'params' attribute is set to the empty array (DTO default)
-        $req5->expects($this->once())->method('withAttribute')->with('_params', [])->willReturn($req6);
+        $req5->expects($this->once())->method('withAttribute')->with(Constant::ATTR_PARAMS, [])->willReturn($req6);
 
         $handler = $this->createMock(RequestHandlerInterface::class);
         $handler->method('handle')->with($req6)->willReturn($response);

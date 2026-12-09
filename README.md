@@ -17,7 +17,7 @@ The PSR-15 middleware stack that runs every request through the kernel. The stac
 
 ## 🆕 Beta-7 — orchestrator probes and graceful shutdown (OPS-01, OPS-02)
 
-- **`Middleware\ProbeMiddleware`** serves `/healthz` (liveness: `200` while the worker can serve a request; it never checks a dependency) and `/readyz` (readiness: `200` when ready, `503` otherwise), with a minimal public body. The per-probe report goes only to the bearer token or an allow-listed `REMOTE_ADDR`, the access rule of `/waffle-metrics`. Mount it before `TrustedHostMiddleware`: kubelet probes carry the pod IP as `Host`.
+- **`Middleware\ProbeMiddleware`** serves `/healthz` (liveness: `200` while the worker can serve a request; it never checks a dependency) and `/readyz` (readiness: `200` when ready, `503` otherwise), with a minimal public body. The per-probe report goes only to the bearer token or an allow-listed `REMOTE_ADDR`, the access rule of `/waffle-metrics`. The token is optional (`null` by default); when set it must pass the framework's key-material rule (`KeyMaterial::isStrong()` from `waffle-commons/utils`: at least `ProbeMiddleware::MIN_TOKEN_BYTES`, 32, bytes of key material once hex or base64 is decoded; `openssl rand -hex 32` passes), or the constructor throws `Exception\InvalidProbeTokenException`. Mount it before `TrustedHostMiddleware`: kubelet probes carry the pod IP as `Host`.
 - **`Health\ReadinessProbe`** runs the registered `HealthCheckInterface` probes fail-closed: a required name with no probe, or a critical probe down, means not ready; `waffle.health.required` makes a probe critical; a probe that throws counts as down. It times every probe and exports `waffle_health_check_duration_seconds` and `waffle_health_check_up`.
 - **Graceful shutdown.** While the drain marker (`waffle.health.drain_marker`) exists, `/readyz` answers `503` without running any probe, and every other path is still served. The pod's `preStop` hook creates it and waits for the load balancer to stop routing before SIGTERM.
 
@@ -105,7 +105,8 @@ An active dependency **perimeter** is enforced on every CI run by `vendor/bin/ma
 Production code under `Waffle\Commons\Pipeline` may depend **only** on:
 
 - `Waffle\Commons\Pipeline\**` — itself
-- `Waffle\Commons\Contracts\**` — the shared contracts package, the **only** Waffle dependency permitted
+- `Waffle\Commons\Contracts\**` — the shared contracts package
+- `Waffle\Commons\Utils\**` — the shared foundation (`KeyMaterial`, the key-material rule for the probe token), which itself requires only contracts
 - `Psr\**` — PSR interfaces (PSR-7 / PSR-15 / PSR-17)
 - `@global` + `Psl\**` — PHP core and the PHP Standard Library
 
