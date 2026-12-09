@@ -28,10 +28,10 @@ final class CoreRoutingMiddlewareTest extends AbstractTestCase
         $routeMatch = new MatchedRoute(
             className: 'TestController',
             method: 'success',
-            arguments: ['id' => 123],
+            arguments: ['id' => '123'],
             path: '/path_to_route',
             name: 'home',
-            params: ['int' => 123],
+            params: ['int' => '123'],
         );
 
         // 2. Create Request Mock FIRST (We must use this exact instance everywhere)
@@ -63,10 +63,18 @@ final class CoreRoutingMiddlewareTest extends AbstractTestCase
         $req2
             ->expects($this->once())
             ->method('withAttribute')
-            ->with('_arguments', $routeMatch->arguments)
+            ->with(Constant::ATTR_ARGUMENTS, $routeMatch->arguments)
             ->willReturn($req3);
-        $req3->expects($this->once())->method('withAttribute')->with('_path', $routeMatch->path)->willReturn($req4);
-        $req4->expects($this->once())->method('withAttribute')->with('_name', $routeMatch->name)->willReturn($req5);
+        $req3
+            ->expects($this->once())
+            ->method('withAttribute')
+            ->with(Constant::ATTR_PATH, $routeMatch->path)
+            ->willReturn($req4);
+        $req4
+            ->expects($this->once())
+            ->method('withAttribute')
+            ->with(Constant::ATTR_NAME, $routeMatch->name)
+            ->willReturn($req5);
         $req5
             ->expects($this->once())
             ->method('withAttribute')

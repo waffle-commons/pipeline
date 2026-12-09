@@ -63,13 +63,13 @@ final readonly class CoreRoutingMiddleware implements MiddlewareInterface
 
         // We enrich the request with the controller and params found by the router.
         // The keys the dispatcher and the security middleware read come from the contracts
-        // (`Constant::ATTR_*`); `_arguments`, `_path` and `_name` have no constant yet.
+        // (`Constant::ATTR_*`, D-070).
         $request = $request
             ->withAttribute(Constant::ATTR_CLASSNAME, $match->className)
             ->withAttribute(Constant::ATTR_METHOD, $match->method)
-            ->withAttribute('_arguments', $match->arguments)
-            ->withAttribute('_path', $match->path)
-            ->withAttribute('_name', $match->name)
+            ->withAttribute(Constant::ATTR_ARGUMENTS, $match->arguments)
+            ->withAttribute(Constant::ATTR_PATH, $match->path)
+            ->withAttribute(Constant::ATTR_NAME, $match->name)
             ->withAttribute(Constant::ATTR_PARAMS, $match->params);
 
         return $handler->handle($request);

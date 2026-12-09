@@ -13,7 +13,7 @@ use Waffle\Commons\Contracts\Pipeline\MiddlewareStackInterface;
 final class MiddlewareStack implements MiddlewareStackInterface
 {
     /**
-     * @var array<MiddlewareInterface>
+     * @var list<MiddlewareInterface>
      */
     #[WorkerSafe(reason: 'boot-time pipeline assembly; frozen by the locked latch before request-time')]
     public private(set) array $middlewares = [];
